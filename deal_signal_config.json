@@ -1,0 +1,130 @@
+{
+  "_notes": "All adjustable numbers live here. Change values here, never in code. Repair rates and adders are spec placeholders until Maurice confirms real PA numbers.",
+  "mode": {
+    "review_only": true,
+    "auto_offer_enabled": false,
+    "approval_email_to": "maurice"
+  },
+  "offer": {
+    "arv_percentage": 0.7,
+    "arv_percentage_county_overrides": {},
+    "wholesale_fee": 15000,
+    "wholesale_fee_note": "Starts at 15000. Maurice may scale it by price later.",
+    "opening_offer_factor": 0.9,
+    "opening_offer_round_down_to": 1000,
+    "negotiation_band": 0.15,
+    "contingency": 0.1
+  },
+  "comps": {
+    "sold_within_days": 180,
+    "radius_miles_steps": [
+      0.5,
+      1.0,
+      2.0
+    ],
+    "min_comps": 3,
+    "sqft_tolerance": 0.2,
+    "beds_tolerance": 1,
+    "baths_tolerance": 1,
+    "year_built_tolerance": 15,
+    "exclude_sale_price_under": 10000,
+    "exclude_sale_types": [
+      "family",
+      "quitclaim",
+      "foreclosure",
+      "reo",
+      "auction"
+    ],
+    "flip_resale_within_months": 12,
+    "top_ppsf_percentile": 0.75
+  },
+  "repairs": {
+    "rate_per_sqft": {
+      "light": 15,
+      "medium": 30,
+      "heavy": 50,
+      "full_gut": 75
+    },
+    "adders": {
+      "roof": {
+        "needs_work": 4000,
+        "replace": 12000
+      },
+      "hvac": {
+        "needs_work": 2500,
+        "replace": 8000
+      }
+    },
+    "tier_rules": {
+      "light": "kitchen and baths updated, no system issues",
+      "medium": "kitchen or baths dated",
+      "heavy": "kitchen or baths full redo, or electrical/plumbing issues",
+      "full_gut": "kitchen and baths full redo plus electrical/plumbing issues"
+    }
+  },
+  "confidence": {
+    "high": {
+      "min_comps": 5,
+      "max_distance_miles": 0.5,
+      "max_variance": 0.1,
+      "min_batchdata_score": 70
+    },
+    "medium": {
+      "min_comps": 3,
+      "max_distance_miles": 1.0,
+      "max_variance": 0.15,
+      "min_batchdata_score": 50
+    },
+    "rule": "The deal takes the lowest level it meets on any column."
+  },
+  "routing": {
+    "rentcast_variance_review_over": 0.15,
+    "repairs_over_arv_pct_review": 0.4,
+    "buy_box_min_arv": 60000,
+    "buy_box_max_arv": 500000,
+    "nurture_if_asking_over_mao_pct": 0.3,
+    "negotiate_if_asking_over_mao_up_to_pct": 0.15,
+    "gap_15_to_30_pct_above_mao": "review",
+    "revalue_after_days": 30,
+    "nurture_revalue_days": 90,
+    "allowed_property_types": [
+      "single_family"
+    ]
+  },
+  "tags": {
+    "trigger": "discovery-complete",
+    "trigger_note": "Replace with the real tag name that exists in GHL.",
+    "data_error": "ds-dataerror",
+    "review": "ds-review",
+    "creative": "ds-creative",
+    "nurture": "ds-nurture",
+    "negotiate": "ds-negotiate",
+    "auto_offer": "ds-autooffer"
+  },
+  "ghl_fields": {
+    "arv": "ds_arv",
+    "arv_confidence": "ds_arv_confidence",
+    "comp_count": "ds_comp_count",
+    "comps_summary": "ds_comps_summary",
+    "rentcast_high": "ds_rentcast_high",
+    "variance_pct": "ds_variance_pct",
+    "repair_tier": "ds_repair_tier",
+    "repair_estimate": "ds_repair_estimate",
+    "mao": "ds_mao",
+    "opening_offer": "ds_opening_offer",
+    "route": "ds_route",
+    "valuation_date": "ds_valuation_date",
+    "review_reason": "ds_review_reason"
+  },
+  "batchdata": {
+    "base_url": "https://api.batchdata.com",
+    "lookup_path": "/api/v1/property/lookup/all-attributes",
+    "search_path": "/api/v1/property/search",
+    "comps_datasets": [
+      "basic",
+      "comps"
+    ],
+    "comps_take": 25,
+    "note": "Subject lookup uses all-attributes (full record, confirmed working in sandbox). Comps use the cheaper basic+comps tier."
+  }
+}
