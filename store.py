@@ -44,7 +44,11 @@ class Store:
         return bool(self.url and self.key)
 
     def _headers(self, **extra):
-        h = {"apikey": self.key, "Authorization": f"Bearer {self.key}", "Content-Type": "application/json"}
+        h = {"apikey": self.key, "Content-Type": "application/json"}
+        # Old-style keys are JWTs (start with "eyJ") and go in Authorization too.
+        # New-style secret keys (sb_secret_...) are not JWTs, so they go in apikey only.
+        if (self.key or "").startswith("eyJ"):
+            h["Authorization"] = f"Bearer {self.key}"
         h.update(extra)
         return h
 

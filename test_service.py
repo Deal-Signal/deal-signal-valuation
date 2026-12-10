@@ -90,6 +90,13 @@ class StoreTests(unittest.TestCase):
         s = store_mod.Store("https://x.supabase.co", "key", request=lambda *a, **k: R())
         self.assertEqual(s.rentcast_calls_this_month(), 37)
 
+    def test_key_header_style(self):
+        old_style = store_mod.Store("https://x.supabase.co", "eyJabc")._headers()
+        new_style = store_mod.Store("https://x.supabase.co", "sb_secret_abc")._headers()
+        self.assertIn("Authorization", old_style)
+        self.assertNotIn("Authorization", new_style)
+        self.assertEqual(new_style["apikey"], "sb_secret_abc")
+
     def test_count_none_on_error(self):
         class R:
             status_code = 500
@@ -145,6 +152,10 @@ class ServiceTests(unittest.TestCase):
         }
         service.build_deps = lambda: self.deps
         self.client = TestClient(service.app)
+
+    def test_root_and_health_are_public(self):
+        self.assertEqual(self.client.get("/").json()["status"], "running")
+        self.assertTrue(self.client.get("/health").json()["ok"])
 
     def test_rejects_bad_secret(self):
         r = self.client.post("/valuate", json=PAYLOAD, headers={"X-Webhook-Secret": "nope"})

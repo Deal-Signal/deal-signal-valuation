@@ -24,7 +24,7 @@ payload = {
 }
 
 r = httpx.post(
-    "http://127.0.0.1:8000/valuate",
+    os.getenv("WEBHOOK_URL", "http://127.0.0.1:8000/valuate"),
     json=payload,
     headers={"X-Webhook-Secret": os.getenv("WEBHOOK_SECRET", "")},
     timeout=120,

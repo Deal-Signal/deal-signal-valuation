@@ -93,6 +93,9 @@ def _rentcast_limit():
     except ValueError:
         return 50
 
+@app.get("/")
+def root():
+    return {"status": "running"}
 
 @app.get("/health")
 def health():
