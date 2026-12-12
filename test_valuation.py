@@ -1,6 +1,6 @@
 import copy
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 import valuation as v
 
@@ -23,7 +23,7 @@ def comps(n=6, ppsf=200, dist=0.3, flip=True):
             "address": f"{100 + i} Test St",
             "sale_price": ppsf * sqft,
             "sqft": sqft,
-            "sale_date": "2026-10-01",
+            "sale_date": (date.today() - timedelta(days=30)).isoformat(),
             "distance_miles": dist,
             "sale_type": "arms_length",
             "flip_length_days": 120 if flip else None,
@@ -154,6 +154,16 @@ class Comps(unittest.TestCase):
         cs[0]["sale_type"] = "quitclaim"
         cs[1]["sale_price"] = 5000
         self.assertEqual(len(v.filter_comps(cs, CFG)), 4)
+
+    def test_far_and_old_comps_are_rejected(self):
+        cs = comps()
+        cs[0]["distance_miles"] = 689.6                 # too far
+        cs[1]["sale_date"] = "1912-03-26T03:02:26.0Z"    # far too old
+        cs[2]["distance_miles"] = None                   # unknown distance is kept
+        kept = v.filter_comps(cs, CFG)
+        self.assertEqual(len(kept), 4)
+        self.assertNotIn(cs[0]["address"], [c["address"] for c in kept])
+        self.assertNotIn(cs[1]["address"], [c["address"] for c in kept])
 
     def test_top_quartile_counts_as_renovated(self):
         cs = comps(n=8, flip=False)

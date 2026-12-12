@@ -74,9 +74,20 @@ def _is_banned_sale_type(sale_type, banned):
             return True
     return False
 
-def filter_comps(comps, cfg):
-    """Drop comps that are unusable or non-arm's-length sales."""
+def _parse_date(text):
+    try:
+        return date.fromisoformat(str(text)[:10])
+    except (ValueError, TypeError):
+        return None
+
+
+def filter_comps(comps, cfg, today=None):
+    """Drop comps that are unusable, non-arm's-length, too far away or sold too long ago.
+    BatchData is asked for the right radius and dates, but we check again here so one
+    ignored parameter can never put a distant or ancient comp into the ARV."""
     c = cfg["comps"]
+    today = today or date.today()
+    max_radius = max(c["radius_miles_steps"])
     banned = {_norm(t) for t in c["exclude_sale_types"]}
     kept = []
     for comp in comps:
@@ -86,6 +97,12 @@ def filter_comps(comps, cfg):
         if price < c["exclude_sale_price_under"]:
             continue
         if _is_banned_sale_type(comp.get("sale_type"), banned):
+            continue
+        dist = comp.get("distance_miles")
+        if dist is not None and dist > max_radius:
+            continue
+        sold = _parse_date(comp.get("sale_date"))
+        if sold is not None and (today - sold).days > c["sold_within_days"]:
             continue
         kept.append(dict(comp, ppsf=price / sqft))
     return kept
@@ -209,7 +226,7 @@ def valuate(subject, comps, answers, rentcast_high, batchdata_score, cfg, api_er
         return finish("Review", tags["data_error"], f"API error: {api_error}")
     if not subject.get("sqft"):
         return finish("Review", tags["data_error"], "Subject square footage missing")
-    usable = filter_comps(comps or [], cfg)
+    usable = filter_comps(comps or [], cfg, today)
     if not usable:
         return finish("Review", tags["data_error"], "No usable comps returned")
     marked = mark_renovated(usable, cfg)

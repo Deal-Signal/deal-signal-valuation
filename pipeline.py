@@ -8,11 +8,11 @@ import valuation
 from batchdata_client import BatchDataError
 
 
-def find_comps(client, address, subject, cfg):
+def find_comps(client, address, subject, cfg, today=None):
     comps = []
     for radius in cfg["comps"]["radius_miles_steps"]:
         comps = client.search_comps(address, subject, radius)
-        usable = valuation.filter_comps(comps, cfg)
+        usable = valuation.filter_comps(comps, cfg, today)
         renovated = [c for c in valuation.mark_renovated(usable, cfg) if c["renovated"]]
         if len(renovated) >= cfg["comps"]["min_comps"]:
             break
@@ -24,7 +24,7 @@ def run_valuation(address, answers, cfg, client, rentcast_high=None, rentcast_fn
     major_issues, systems_issues, occupancy, mortgage_balance, asking_price."""
     try:
         subject = client.lookup_subject(address)
-        comps = find_comps(client, address, subject, cfg)
+        comps = find_comps(client, address, subject, cfg, today)
     except BatchDataError as e:
         return valuation.valuate({}, [], answers, rentcast_high, None, cfg, api_error=str(e), today=today)
     # RentCast is called only after BatchData found comps, so bad addresses don't use up

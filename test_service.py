@@ -41,6 +41,9 @@ class FakeStore:
     def rentcast_calls_this_month(self):
         return self.used
 
+    def check(self):
+        return {"configured": True, "status": 200}
+
     def save_run(self, entry):
         self.saved.append(entry)
         return True
@@ -96,6 +99,22 @@ class StoreTests(unittest.TestCase):
         self.assertIn("Authorization", old_style)
         self.assertNotIn("Authorization", new_style)
         self.assertEqual(new_style["apikey"], "sb_secret_abc")
+
+    def test_check_reports_status_without_the_key(self):
+        class R:
+            status_code = 404
+            headers = {}
+            text = '{"message":"relation does not exist"}'
+        s = store_mod.Store("https://abc.supabase.co", "sb_secret_hidden", request=lambda *a, **k: R())
+        out = s.check()
+        self.assertEqual(out["status"], 404)
+        self.assertEqual(out["url_host"], "abc.supabase.co")
+        self.assertEqual(out["key_style"], "sb_secret")
+        self.assertNotIn("sb_secret_hidden", str(out))
+
+    def test_check_when_not_configured(self):
+        out = store_mod.Store("", "").check()
+        self.assertFalse(out["configured"])
 
     def test_count_none_on_error(self):
         class R:
@@ -204,6 +223,15 @@ class ServiceTests(unittest.TestCase):
             os.environ["DRY_RUN"] = "true"
         self.assertEqual(r.status_code, 502)
 
+    def test_diagnose_needs_secret_and_hides_values(self):
+        self.assertEqual(self.client.get("/diagnose").status_code, 401)
+        r = self.client.get("/diagnose", headers=HEADERS)
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertIn("env_present", body)
+        self.assertTrue(all(isinstance(v, bool) for v in body["env_present"].values()))
+        self.assertNotIn("test-secret", r.text)
+
     # ---- RentCast cap ----
     def test_rentcast_skipped_when_monthly_limit_reached(self):
         self.store.used = 50
@@ -238,6 +266,57 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.client.get("/usage").status_code, 401)
         r = self.client.get("/usage", headers=HEADERS)
         self.assertEqual(r.json(), {"rentcast_used_this_month": 10, "rentcast_limit": 50})
+
+    # ---- GHL payload shapes ----
+    GHL_STANDARD = {"contact_id": "abc123", "first_name": "Test", "address1": "9 Owner Mail St",
+                    "city": "Dallas", "state": "TX", "postal_code": "75201"}
+
+    def test_ghl_label_style_keys_in_custom_data(self):
+        payload = dict(self.GHL_STANDARD, customData={
+            "Contact.ID": "abc123",
+            "Contact.Custom Fields.Property Address": "1037 S Paxon St, Philadelphia, PA 19143",
+            "Contact.Custom Fields.Seller Property Address": "",
+            "Contact.Custom Fields.Roof Condition": "Replace",
+            "Contact.Custom Fields.HVAC Condition": "Good",
+            "Contact.Custom Fields.Kitchen Condition": "Dated",
+            "contact.bath condition": "Updated",
+            "contact.major issues": "No",
+            "Contact.Custom Fields.Systems Issues": "No",
+            "contact.current occupancy": "Vacant",
+            "Contact.Custom Fields.Mortgage Balance": "$90,000",
+            "contact.asking price": "145,000",
+        })
+        r = self.client.post("/valuate", json=payload, headers=HEADERS)
+        self.assertEqual(r.status_code, 200)
+        saved = self.store.saved[0]["inputs"]
+        self.assertEqual(saved["address"]["city"], "Philadelphia")   # property city, not the owner's Dallas
+        self.assertEqual(saved["answers"]["roof"], "Replace")
+        self.assertEqual(saved["answers"]["baths"], "Updated")
+        self.assertEqual(saved["answers"]["occupancy"], "Vacant")
+        self.assertEqual(saved["answers"]["asking_price"], 145000)
+
+    def test_plain_keys_in_custom_data(self):
+        payload = dict(self.GHL_STANDARD, customData={k: v for k, v in PAYLOAD.items() if k != "contact_id"})
+        payload["customData"]["property_address"] = "1037 S Paxon St, Philadelphia, PA 19143"
+        for k in ("address", "city", "state", "zip"):
+            payload["customData"].pop(k, None)
+        self.assertEqual(self.client.post("/valuate", json=payload, headers=HEADERS).status_code, 200)
+
+    def test_top_level_flat_keys_still_work(self):
+        payload = {k: v for k, v in PAYLOAD.items() if k not in ("address", "city", "state", "zip")}
+        payload["property_address"] = "1037 S Paxon St, Philadelphia, PA 19143"
+        self.assertEqual(self.client.post("/valuate", json=payload, headers=HEADERS).status_code, 200)
+
+    def test_owner_mailing_address_is_never_used_as_the_property(self):
+        r = self.client.post("/valuate", json=dict(self.GHL_STANDARD), headers=HEADERS)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Missing fields", r.json()["detail"])
+        self.assertIn("Received keys", r.json()["detail"])
+
+    def test_normalize_payload_unit(self):
+        out = service.normalize_payload({"contact_id": "x", "city": "Dallas",
+                                         "customData": {"Contact.ID": "x", "contact.bath condition": "Dated"}})
+        self.assertEqual(out, {"contact_id": "x", "baths": "Dated"})
 
     # ---- parsing ----
     def test_money_strings_are_parsed(self):

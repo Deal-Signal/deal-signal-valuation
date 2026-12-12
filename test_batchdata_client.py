@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 import batchdata_client as bd
 import pipeline
@@ -26,7 +26,7 @@ def comp_prop(i, price=300000, lat_offset=0.002, flip=120, doc="Warranty Deed"):
         "address": {"street": f"{i} Test St", "city": "Philadelphia", "state": "PA", "zip": "19143",
                     "latitude": 39.9400 + lat_offset, "longitude": -75.2100},
         "building": {"livingAreaSquareFeet": 1500},
-        "sale": {"lastSale": {"price": price, "saleDate": "2026-09-15", "documentType": doc,
+        "sale": {"lastSale": {"price": price, "saleDate": (date.today() - timedelta(days=30)).isoformat(), "documentType": doc,
                               "transactionType": "Resale"},
                  "priorSale": {"price": price - 40000}, "flipLength": flip},
     }

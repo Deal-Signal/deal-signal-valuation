@@ -61,8 +61,9 @@ class Store:
         try:
             r = self._request(
                 "GET", f"{self.url}/rest/v1/{TABLE}",
-                headers=self._headers(Prefer="count=exact", Range="0-0"),
-                params={"select": "id", "rentcast_called": "eq.true", "created_at": f"gte.{start.isoformat()}"},
+                headers=self._headers(Prefer="count=exact"),
+                params={"select": "id", "limit": "1", "rentcast_called": "eq.true",
+                        "created_at": f"gte.{start.isoformat()}"},
                 timeout=20,
             )
         except httpx.HTTPError as e:
@@ -73,6 +74,26 @@ class Store:
             return None
         total = r.headers.get("content-range", "").split("/")[-1]
         return int(total) if total.isdigit() else None
+
+    def check(self):
+        """Connection check for the /diagnose page. Never returns the key."""
+        key = self.key or ""
+        out = {
+            "configured": self.remote,
+            "url_host": self.url.replace("https://", "").replace("http://", "").split("/")[0] or None,
+            "key_style": "jwt" if key.startswith("eyJ") else ("sb_secret" if key.startswith("sb_secret_") else ("unknown" if key else "missing")),
+        }
+        if not self.remote:
+            return out
+        try:
+            r = self._request("GET", f"{self.url}/rest/v1/{TABLE}", headers=self._headers(),
+                              params={"select": "id", "limit": "1"}, timeout=20)
+            out["status"] = r.status_code
+            if r.status_code >= 300:
+                out["detail"] = r.text[:200]
+        except httpx.HTTPError as e:
+            out["error"] = str(e)[:200]
+        return out
 
     def _local_count(self, start):
         try:
